@@ -1,6 +1,8 @@
 from tabnanny import verbose
 
 from deblend_sofia_detections import report_version
+from deblend_sofia_detections.deblending.debug_visualization import \
+    write_peak_detection_channel_atlas_safely
 
 from astropy.table import QTable
 from astropy.io import fits
@@ -71,7 +73,8 @@ def chunked_iterable(iterable, size):
 
 def find_peaks(cfg,data, threshold, box_size=[3,3,3], mask=None,
                npeaks=np.inf, previous_deblend=None,
-               num_processes=6,outdir='./',cube_header=None):
+               num_processes=6,outdir='./',cube_header=None,
+               source_id='unknown'):
     
     shape = data.shape
     if cfg.general.debug:
@@ -121,6 +124,20 @@ def find_peaks(cfg,data, threshold, box_size=[3,3,3], mask=None,
         print(f"Saving peak markers to {outdir}debug_products/peak3d_markers.fits")
         fits.writeto(f"{outdir}debug_products/peak3d_markers.fits",markers3d,
             header=cube_header, overwrite=True)
+        write_peak_detection_channel_atlas_safely(
+            smoothed_cube=data,
+            cube_header=cube_header,
+            source_mask=mask if mask is not None else np.isfinite(data),
+            peak_table=peak_table,
+            threshold=threshold,
+            box_size=box_size,
+            output_name=(
+                f"{outdir}debug_products/"
+                f"peak_detection_channel_atlas_source_{source_id}.png"
+            ),
+            source_id=source_id,
+            threshold_sigma=3.0,
+        )
 
     return peak_table,markers3d
       

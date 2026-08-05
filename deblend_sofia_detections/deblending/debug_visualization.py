@@ -1026,6 +1026,309 @@ def write_hi_component_pv_debug_overlays_safely(**kwargs):
         return None
 
 
+def write_peak_detection_channel_atlas(
+    *,
+    smoothed_cube,
+    cube_header,
+    source_mask,
+    peak_table,
+    threshold,
+    box_size,
+    output_name,
+    source_id,
+    threshold_sigma=3.0,
+):
+    """Write channel maps showing the exact markers retained for peak watershed.
+
+    One panel is created per unique retained-peak channel. Solid coloured
+    circles are peaks selected in that channel; faint crosses show retained
+    peaks from immediately adjacent channels so repeated detections of one
+    spectral/spatial clump are visible.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg", force=True)
+    from matplotlib import pyplot as plt
+    from matplotlib.colors import ListedColormap
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    cube = np.squeeze(
+        np.asarray(np.ma.getdata(smoothed_cube), dtype=float)
+    )
+    if cube.ndim != 3:
+        raise ValueError(
+            "The peak-detection channel atlas requires a 3-D smoothed cube; "
+            f"found shape {cube.shape}."
+        )
+    mask = np.squeeze(np.asarray(np.ma.getdata(source_mask)))
+    if mask.ndim == 2:
+        mask = np.broadcast_to(mask > 0, cube.shape)
+    elif mask.ndim == 3:
+        mask = mask > 0
+    else:
+        raise ValueError(
+            "The peak-detection channel atlas requires a 2-D or 3-D source "
+            f"mask; found shape {mask.shape}."
+        )
+    if mask.shape != cube.shape:
+        raise ValueError(
+            "The smoothed cube and source mask used for the peak atlas have "
+            f"different shapes: {cube.shape} and {mask.shape}."
+        )
+
+    threshold_data = np.asarray(threshold, dtype=float)
+    if threshold_data.ndim == 0:
+        threshold_data = np.full(cube.shape, float(threshold_data))
+    if threshold_data.shape != cube.shape:
+        raise ValueError(
+            "The peak threshold and smoothed cube used for the channel atlas "
+            f"have different shapes: {threshold_data.shape} and {cube.shape}."
+        )
+    required_columns = {
+        "z_peak", "y_peak", "x_peak", "peak_value", "mask_values"
+    }
+    if peak_table is None or not hasattr(peak_table, "colnames"):
+        raise ValueError("The peak-detection channel atlas received no peak table.")
+    missing_columns = required_columns.difference(peak_table.colnames)
+    if missing_columns:
+        raise ValueError(
+            "The peak table is missing channel-atlas columns: "
+            + ", ".join(sorted(missing_columns))
+        )
+
+    peaks = []
+    for row in peak_table:
+        z_peak = int(row["z_peak"])
+        y_peak = int(row["y_peak"])
+        x_peak = int(row["x_peak"])
+        if not (
+            0 <= z_peak < cube.shape[0]
+            and 0 <= y_peak < cube.shape[1]
+            and 0 <= x_peak < cube.shape[2]
+        ):
+            continue
+        local_threshold = float(threshold_data[z_peak, y_peak, x_peak])
+        peak_value = float(row["peak_value"])
+        ratio = (
+            peak_value / local_threshold
+            if np.isfinite(local_threshold) and local_threshold != 0
+            else float("nan")
+        )
+        peaks.append(
+            {
+                "z": z_peak,
+                "y": y_peak,
+                "x": x_peak,
+                "value": peak_value,
+                "threshold": local_threshold,
+                "ratio": ratio,
+                "id": _normalise_component_id(row["mask_values"]),
+            }
+        )
+
+    unique_channels = sorted({peak["z"] for peak in peaks})
+    panel_channels = unique_channels or [cube.shape[0] // 2]
+    column_count = min(3, len(panel_channels))
+    row_count = int(np.ceil(len(panel_channels) / column_count))
+    figure = plt.figure(
+        figsize=(5.0 * column_count, 4.6 * row_count + 1.4)
+    )
+    try:
+        celestial_wcs = _quiet_wcs(cube_header).celestial
+        use_celestial_wcs = celestial_wcs.has_celestial
+    except Exception:
+        celestial_wcs = None
+        use_celestial_wcs = False
+    try:
+        velocities = _spectral_velocity_axis(cube_header, cube.shape[0])
+    except Exception:
+        velocities = np.full(cube.shape[0], np.nan)
+
+    colours = component_colour_mapping([peak["id"] for peak in peaks])
+    for panel_index, channel in enumerate(panel_channels, start=1):
+        axes = figure.add_subplot(
+            row_count,
+            column_count,
+            panel_index,
+            projection=celestial_wcs if use_celestial_wcs else None,
+        )
+        channel_data = cube[channel]
+        channel_mask = mask[channel]
+        lower, upper = _display_limits(channel_data)
+        axes.imshow(
+            channel_data,
+            origin="lower",
+            cmap="gray",
+            vmin=lower,
+            vmax=upper,
+            interpolation="nearest",
+        )
+        footprint = np.ma.masked_where(
+            ~channel_mask,
+            np.ones(channel_mask.shape, dtype=float),
+        )
+        axes.imshow(
+            footprint,
+            origin="lower",
+            cmap=ListedColormap([PURPLE]),
+            alpha=0.38,
+            interpolation="nearest",
+        )
+        levels = contour_levels(channel_data, channel_mask)
+        if levels:
+            axes.contour(
+                np.ma.masked_where(~channel_mask, channel_data),
+                levels=levels,
+                colors=CONTOUR_PURPLE,
+                linewidths=0.9,
+                alpha=0.75,
+                origin="lower",
+            )
+
+        for peak in peaks:
+            if abs(peak["z"] - channel) != 1:
+                continue
+            axes.scatter(
+                peak["x"],
+                peak["y"],
+                marker="x",
+                s=62,
+                color=colours[peak["id"]],
+                linewidths=1.4,
+                alpha=0.45,
+                zorder=7,
+            )
+        for peak in peaks:
+            if peak["z"] != channel:
+                continue
+            colour = colours[peak["id"]]
+            axes.scatter(
+                peak["x"],
+                peak["y"],
+                marker="o",
+                s=78,
+                color=colour,
+                edgecolor="#191919",
+                linewidth=1.0,
+                zorder=8,
+            )
+            ratio_text = (
+                f"{peak['ratio']:.2f}×thr"
+                if np.isfinite(peak["ratio"])
+                else "threshold unknown"
+            )
+            if np.isfinite(peak["ratio"]) and threshold_sigma is not None:
+                ratio_text += f"\n{peak['ratio'] * threshold_sigma:.2f}σ"
+            axes.annotate(
+                f"P{peak['id']}\n{ratio_text}",
+                (peak["x"], peak["y"]),
+                xytext=(6, 6),
+                textcoords="offset points",
+                fontsize=7,
+                color=colour,
+                bbox={
+                    "boxstyle": "round,pad=0.18",
+                    "facecolor": "#191919",
+                    "edgecolor": "none",
+                    "alpha": 0.68,
+                },
+                zorder=9,
+            )
+
+        velocity_text = (
+            f" — {velocities[channel]:.1f} km s$^{{-1}}$"
+            if np.isfinite(velocities[channel])
+            else ""
+        )
+        axes.set_title(f"Channel {channel}{velocity_text}", fontsize=10)
+        if use_celestial_wcs:
+            axes.coords[0].set_axislabel("Right Ascension")
+            axes.coords[1].set_axislabel("Declination")
+            axes.coords.grid(color="white", alpha=0.18, linestyle=":")
+        else:
+            axes.set_xlabel("x pixel")
+            axes.set_ylabel("y pixel")
+            axes.grid(color="white", alpha=0.18, linestyle=":")
+        axes.set_xlim(-0.5, cube.shape[2] - 0.5)
+        axes.set_ylim(-0.5, cube.shape[1] - 0.5)
+
+    for empty_index in range(len(panel_channels) + 1, row_count * column_count + 1):
+        empty_axes = figure.add_subplot(row_count, column_count, empty_index)
+        empty_axes.axis("off")
+
+    try:
+        formatted_box = [int(value) for value in box_size]
+    except Exception:
+        formatted_box = list(box_size)
+    threshold_description = (
+        f"{float(threshold_sigma):g}σ"
+        if threshold_sigma is not None
+        else "configured threshold"
+    )
+    figure.suptitle(
+        f"SoFiA source {source_id}: 3-D peak-detection channel atlas\n"
+        f"{len(peaks)} retained peak(s) in {len(unique_channels)} channel(s); "
+        f"maximum-filter box [z, y, x] = {formatted_box}; "
+        f"threshold = {threshold_description}",
+        fontsize=13,
+    )
+    legend_items = [
+        Patch(facecolor=PURPLE, alpha=0.38, label="Parent H I mask"),
+        Line2D(
+            [0], [0], color=CONTOUR_PURPLE, linewidth=1.0,
+            label="Smoothed H I channel contours"
+        ),
+        Line2D(
+            [0], [0], marker="x", color="none", markeredgecolor="0.6",
+            markeredgewidth=1.4, markersize=7,
+            label="Retained peak in adjacent channel"
+        ),
+    ]
+    legend_items.extend(
+        Line2D(
+            [0], [0], marker="o", color="none",
+            markerfacecolor=colours[peak_id], markeredgecolor="#191919",
+            markersize=7, label=f"Peak {peak_id}"
+        )
+        for peak_id in sorted(colours, key=_component_sort_key)
+    )
+    figure.legend(
+        handles=legend_items,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.01),
+        ncol=min(4, len(legend_items)),
+        fontsize=8,
+    )
+    figure.tight_layout(rect=(0.0, 0.08, 1.0, 0.90))
+    output_path = Path(output_name)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(output_path, dpi=160, bbox_inches="tight")
+    plt.close(figure)
+    return output_path
+
+
+def write_peak_detection_channel_atlas_safely(**kwargs):
+    """Write the peak atlas without allowing plotting to stop a source run."""
+    try:
+        output_path = write_peak_detection_channel_atlas(**kwargs)
+        print(f"Wrote 3-D peak-detection channel atlas to {output_path}.")
+        return output_path
+    except Exception as error:
+        try:
+            from matplotlib import pyplot as plt
+
+            plt.close("all")
+        except Exception:
+            pass
+        source_id = kwargs.get("source_id", "unknown")
+        print(
+            "WARNING: Could not create the 3-D peak-detection channel atlas "
+            f"for SoFiA source {source_id}: {type(error).__name__}: {error}"
+        )
+        return None
+
+
 def write_source_debug_overlay(
     *,
     optical_image_name,

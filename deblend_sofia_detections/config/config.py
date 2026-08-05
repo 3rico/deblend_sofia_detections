@@ -44,6 +44,16 @@ class Input:
     use_cube_deblending: bool = True # If True we will use the cube for the deblending else the moment 0. This only applies to the optical deblending. If False we will use the moment 0 for the deblending. This can be useful if the user does not have good cube information or if they want to test the deblending without using the cube information.
 
     use_peak_deblending: bool = True # If True we will use the peak deblending for the deblending. If False we will not use the peak deblending and only use the optical information for the deblending. This can be useful if the user does not want to use the peak deblending or if they want to test the deblending without using the peak information.
+    # Physical spectral scales used by the peak-3D route.  These reproduce the
+    # WALLABY setup (4 channels x about 4 km/s = 16 km/s Gaussian sigma, with
+    # an approximately 50 km/s local-maximum separation) without assuming a
+    # particular channel width.
+    peak_smoothing_sigma_kms: float = 16.0
+    peak_minimum_separation_kms: float = 50.0
+    # "skip" is the conservative default when the requested separation spans
+    # fewer than three native channels.  "coarse" uses a centred three-channel
+    # search window and reports the loss of spectral resolving power.
+    peak_underresolved_policy: str = 'skip'
     maximum_no_peaks: int = 5 # The maximum number of peaks to find in the peak deblending. This can be useful if the user wants to limit the number of peaks to find as it is unlikely that we have more than 5 sources in a cubelet and setting this high can lead to finding spurious peaks.
     compactness: float = 0.0 # The compactness parameter for the watershed algorithm. This can be useful to adjust the compactness of the sources found by the watershed algorithm. A higher value will lead to more compact sources while a lower value will lead to more extended sources. The default value is 0.01 which is a good starting point but can be adjusted based on the specific data and requirements of the user.
 @dataclass

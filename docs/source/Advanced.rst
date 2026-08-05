@@ -40,6 +40,9 @@ Running ``deblend print_examples=true`` writes all user-facing settings to
 ``deblend_optical_regions_with_multiple_moment0_peaks``, and disables
 ``use_peak_deblending``. These four generated-example choices do not change the
 compatibility defaults documented below. The generated
+configuration still contains ``peak_smoothing_sigma_kms``,
+``peak_minimum_separation_kms``, and ``peak_underresolved_policy`` so peak-3D can
+be enabled later without relying on implicit channel counts. The generated
 ``directories.data_directory: ???`` value must be replaced before use.
 
 Input Keywords
@@ -220,8 +223,41 @@ Input Keywords
 
   *bool, optional, default = True*
   
-  If True deblend use the peak deblending for the deblending. If both use_optical_deblending and use_peak_deblending are True deblend will use the optical_deblended mask to set the values of the peak markers.
-  This will ensure that the peaks only belong to a single optical source.
+  If True, deblend may refine a valid optical/forced-3D result with H I peak
+  markers. Peak-3D requires at least two positive labels from that preceding
+  result. If no such result exists, it is skipped instead of assigning a new
+  child to every unconstrained H I maximum. This follows the paper method in
+  which peak labels are assigned consistently with the forced-3D result.
+
+**peak_smoothing_sigma_kms**:
+
+ *float, optional, default = 16.0*
+
+ Gaussian spectral smoothing sigma for peak-3D in km/s. This is the physical
+ equivalent of the four-channel smoothing used for the approximately 4 km/s
+ WALLABY channels. It is converted separately for each cube. Requested kernels
+ narrower than half a native channel are not applied because they are effectively
+ unresolved. A velocity spectral axis is converted directly. A frequency or
+ wavelength spectral axis requires ``RESTFRQ`` or ``RESTFREQ`` in the cube header
+ so its adjacent-channel spacing can be converted using the radio convention.
+
+**peak_minimum_separation_kms**:
+
+ *float, optional, default = 50.0*
+
+ Requested physical spectral scale for maximum-filter peak suppression. The code
+ divides by the absolute native channel width, rounds upward, and uses a centred
+ odd spectral window of at least three channels.
+
+**peak_underresolved_policy**:
+
+ *string, optional, default = skip*
+
+ Controls a peak search whose requested separation spans fewer than three native
+ channels. ``skip`` emits a warning and retains the optical or unsplit parent
+ result. ``coarse`` emits a warning and proceeds with the centred minimum
+ three-channel window. The latter does not restore spectral information absent
+ from the input cube.
 
 **maximum_no_peaks**:
 
@@ -320,6 +356,19 @@ General Keywords
   ``gaia_star_mask_source_<ID>.fits``. Their headers record ``GAIA_OK``,
   ``MASKNPIX``, and ``MASKFRAC`` so a failed Gaia query can be distinguished from
   a successful query that found no maskable stars.
+  When ``use_peak_deblending`` is active, debug mode additionally writes
+  ``peak_detection_channel_atlas_source_<ID>.png``. It contains one smoothed H I
+  channel-map panel per retained peak channel, with the parent mask in purple,
+  smoothed H I contours in lavender, solid coloured circles for peaks selected in
+  the displayed channel, and faint crosses for retained peaks in adjacent
+  channels. Marker annotations report peak/threshold and sigma significance; the
+  title records the exact ``[z, y, x]`` maximum-filter box. This atlas uses the
+  same data, mask, threshold, and peak table that seed the 3-D watershed and is
+  therefore more diagnostic of repeated adjacent-channel markers than a collapsed
+  PV projection. ``smoothed_cube.fits`` records the converted spectral settings
+  in ``PKDVKMS``, ``PKSGKMS``, ``PKSGCH``, ``PKWNCH``, and ``PKPOLICY``. If
+  peak-3D is skipped before marker detection, neither the atlas nor a misleading
+  peak watershed is written. Plotting failures remain non-fatal warnings.
 
 **debug_pv_plots**:
 

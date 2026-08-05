@@ -45,6 +45,8 @@ in a later tagged release; analyses using only the release functionality can cit
 | DR10 marker filtering | `input.filter_dr10_markers_by_moment0_peaks` can require a selected DR10 object's exact optical region to contain a positive, beam-scale parent moment-0 maximum. |
 | Targeted optical deblending | Photutils multi-threshold deblending can be limited to cyan regions containing two or more moment-0 peaks, while other regions retain their existing pixel membership. |
 | Position-velocity QA | Optional RA-velocity and Dec-velocity projections mirror the catalogue and raw-child spatial overlays with the same marker and component colours. |
+| Peak spectral controls | Peak-3D smoothing and local-maximum separation are configured in km/s, converted from each cube's spectral WCS, and skipped conservatively when the requested separation is under-resolved. |
+| Peak-finder QA | A channel atlas shows the exact smoothed H I channels, threshold significance, adjacent-channel duplicates, and marker IDs that seed the optional 3-D peak watershed. |
 | Gaia-mask provenance | Debug mode writes the optical cutout immediately after Gaia masking and the matching binary mask, including query-success and masked-pixel metadata. |
 | Documentation and tests | The fork includes an operational guide and focused regression tests for its version-specific controls and QA paths. |
 
@@ -125,6 +127,23 @@ in a later tagged release; analyses using only the release functionality can cit
    failed Gaia query is therefore distinguishable from a successful zero-star
    result.
 
+11. **Physically scaled and constrained peak-3D refinement.** The optional peak
+   route now converts `peak_smoothing_sigma_kms` and
+   `peak_minimum_separation_kms` to native channels from each cube's spectral
+   WCS. Velocity axes are used directly; frequency or wavelength axes require
+   `RESTFRQ` or `RESTFREQ` for the radio-velocity conversion. The default `skip`
+   policy retains the optical result when fewer than three channels sample the
+   requested separation, while `coarse` explicitly permits a warned minimum
+   three-channel search. Peak-3D also requires at least two valid labels from the
+   preceding optical watershed and no longer creates unconstrained child labels.
+
+12. **Peak-detection channel atlas.** With `general.debug: true`, an attempted
+   peak-3D run writes one channel-map panel for each retained peak channel. The
+   atlas uses the exact smoothed cube, parent mask, threshold, and marker table
+   supplied to the watershed; adjacent-channel crosses and threshold-significance
+   labels help reveal repeated markers from one H I clump. The accompanying
+   `smoothed_cube.fits` header records the converted spectral settings.
+
 ### Foundations retained from the original project
 
 The core scientific intent is unchanged: the program starts from an existing
@@ -145,7 +164,7 @@ source-level exception. Debug overlays are only created when `general.debug` is
 enabled.
 
 The corresponding documentation page is
-[Project lineage and fork additions](https://github.com/3rico/deblend_sofia_detections/blob/need_based_modifications/docs/source/Fork_Differences.rst).
+[Project lineage and fork additions](https://github.com/3rico/deblend_sofia_detections/blob/main/docs/source/Fork_Differences.rst).
 
 ## Package overview
 
@@ -254,9 +273,11 @@ For each selected SoFiA source, the current pipeline performs the following step
    optical objects inside the H I footprint.
 4. It uses the optical objects as markers for a watershed segmentation of either
    the full H I cube (default) or the moment-0 map.
-5. If peak deblending is enabled, it finds significant local H I maxima and runs
-   a second 3-D watershed. The number of peak markers is capped by
-   `maximum_no_peaks`.
+5. If peak deblending is enabled and a valid optical watershed produced at least
+   two labels, it finds significant local H I maxima and runs a second 3-D
+   watershed. Spectral smoothing and peak separation are configured in km/s and
+   converted to native channels. Under-resolved peak searches are skipped by
+   default, and the number of retained markers is capped by `maximum_no_peaks`.
 6. It chooses a candidate mask in this order: successful peak-based 3-D mask,
    successful optical 3-D mask, then successful optical 2-D mask.
 7. It calls the separate `sofia` executable with the S+C finder, linking,
@@ -490,6 +511,9 @@ input:
   use_optical_deblending: true
   use_cube_deblending: true
   use_peak_deblending: true
+  peak_smoothing_sigma_kms: 16.0
+  peak_minimum_separation_kms: 50.0
+  peak_underresolved_policy: skip
   maximum_no_peaks: 5
   compactness: 0.0
 
@@ -575,11 +599,16 @@ input:
   filter_dr10_markers_by_moment0_peaks: true
   deblend_optical_regions_with_multiple_moment0_peaks: true
   use_peak_deblending: false
+  peak_smoothing_sigma_kms: 16.0
+  peak_minimum_separation_kms: 50.0
+  peak_underresolved_policy: skip
 ```
 
 These are generated-example choices, not changes to the compatibility defaults
-listed below. The user must still replace `input.sofia_parameters` and the
-mandatory `directories.data_directory: ???` value before running.
+listed below. The three peak settings are included even though the recommended
+starter disables peak-3D, so a later opt-in does not depend on hidden channel-count
+assumptions. The user must still replace `input.sofia_parameters` and the mandatory
+`directories.data_directory: ???` value before running.
 
 ## Important configuration settings
 
@@ -603,7 +632,10 @@ mandatory `directories.data_directory: ???` value before running.
 | `input.original_images` | `false` | Recreate cached optical products from the supplied image or SkyView. This is not a backup/safety option. |
 | `input.use_optical_deblending` | `true` | Detect optical markers and try an optical watershed split. |
 | `input.use_cube_deblending` | `true` | Use the 3-D cube for optical-marker watershed; `false` uses the 2-D moment-0 map. |
-| `input.use_peak_deblending` | `true` | Try the H I local-peak 3-D watershed and prefer it when successful. |
+| `input.use_peak_deblending` | `true` | Try the H I local-peak 3-D watershed and prefer it when successful. Peak-3D requires at least two valid labels from an optical/forced-3D result; it does not invent unconstrained child labels. |
+| `input.peak_smoothing_sigma_kms` | `16.0` | Gaussian spectral smoothing sigma for peak-3D, in km/s. This reproduces four-channel smoothing for the approximately 4 km/s WALLABY data. If the requested sigma is below half a native channel, no additional convolution is applied. Frequency- or wavelength-axis cubes require `RESTFRQ` or `RESTFREQ`. |
+| `input.peak_minimum_separation_kms` | `50.0` | Requested physical spectral scale for local-maximum suppression. It is converted with `ceil`, then raised to a centred odd window of at least three channels. |
+| `input.peak_underresolved_policy` | `skip` | Action when the requested separation spans fewer than three native channels: `skip` retains the optical/unsplit result; `coarse` runs with the centred minimum three-channel window and emits a warning. |
 | `input.maximum_no_peaks` | `5` | Maximum H I peak markers retained for one parent source. |
 | `input.compactness` | `0.0` | Watershed compactness penalty. Start at zero for extended/disturbed H I. |
 
@@ -893,6 +925,7 @@ sofia_output/
             ├── optical_hi_catalogue_pv_dec_velocity_source_42.png
             ├── optical_hi_components_pv_ra_velocity_source_42.png
             ├── optical_hi_components_pv_dec_velocity_source_42.png
+            ├── peak_detection_channel_atlas_source_42.png
             └── catalogue_positions_source_42.ecsv
 ```
 
@@ -939,6 +972,21 @@ Not every file appears for every source:
   These are raw candidate children shown before counterpart-based merging or
   rejection; they are not confirmation of separate galaxies or accepted final
   catalogue sources.
+
+- When `general.debug: true` and peak deblending actually runs,
+  `peak_detection_channel_atlas_source_<ID>.png` shows one panel for every
+  channel containing a retained 3-D peak marker. Each panel uses the exact
+  frequency-smoothed cube and source mask supplied to the peak finder. Solid
+  coloured circles mark peaks selected in that channel; faint crosses mark
+  retained peaks in immediately adjacent channels, making repeated detections
+  of one spatial/spectral clump visible. Labels report the marker ID, peak divided
+  by the local detection threshold, and the equivalent sigma significance. The
+  title records the actual `[z, y, x]` maximum-filter box and configured threshold.
+  This diagnostic is written independently of `general.debug_pv_plots`. The
+  accompanying `smoothed_cube.fits` header records the native channel width,
+  requested smoothing, converted smoothing sigma, spectral window, and
+  under-resolution policy as `PKDVKMS`, `PKSGKMS`, `PKSGCH`, `PKWNCH`, and
+  `PKPOLICY`.
 
 - With both `general.debug: true` and `general.debug_pv_plots: true`, four
   position-velocity PNGs accompany those two spatial views. The RA-velocity
@@ -1068,6 +1116,9 @@ in YAML. The error lists requested IDs that are absent.
 Possible causes include:
 
 - only one usable optical marker was detected;
+- peak-3D was skipped because it had fewer than two valid optical labels;
+- the requested peak-separation scale spans fewer than three native channels and
+  `peak_underresolved_policy: skip` is active;
 - too few significant H I peaks survived the size/beam checks;
 - proposed children were merged because counterparts were not found;
 - the optical image is too shallow, poorly registered, or contaminated;
@@ -1076,6 +1127,11 @@ Possible causes include:
 Retry with `general.debug: true`, inspect the marker and candidate-mask products,
 and consider a manual optical image or counterpart table. Do not treat increasing
 `maximum_no_peaks` as proof that additional components are real.
+
+For a deliberate coarse-cube experiment, set
+`input.peak_underresolved_policy: coarse` and inspect the peak channel atlas. The
+minimum three-channel window is a sampling fallback, not recovered spectral
+resolution, and the run emits a warning recording that distinction.
 
 ### Changes to a catalogue or optical image are ignored
 

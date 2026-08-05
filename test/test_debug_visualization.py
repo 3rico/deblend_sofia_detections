@@ -18,6 +18,7 @@ from deblend_sofia_detections.deblending.debug_visualization import (
     write_hi_component_debug_overlay,
     write_hi_component_debug_overlay_safely,
     write_hi_component_pv_debug_overlays,
+    write_peak_detection_channel_atlas,
     write_source_debug_overlay_safely,
     write_source_pv_debug_overlays,
 )
@@ -108,6 +109,59 @@ class DebugVisualizationTests(unittest.TestCase):
 
         self.assertAlmostEqual(projection["velocity_kms"][0], 0.0)
         self.assertTrue(np.all(np.diff(projection["velocity_kms"]) > 0))
+
+    def test_peak_detection_channel_atlas_renders_unique_peak_channels(self):
+        from astropy.table import QTable
+
+        with TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            _, header = self.make_cube_wcs(width=20, height=16, channels=8)
+            zz, yy, xx = np.indices((8, 16, 20))
+            cube = (
+                np.exp(
+                    -(
+                        (xx - 8.0) ** 2 / 10.0
+                        + (yy - 7.0) ** 2 / 8.0
+                        + (zz - 3.0) ** 2 / 3.0
+                    )
+                )
+                + 0.8
+                * np.exp(
+                    -(
+                        (xx - 14.0) ** 2 / 8.0
+                        + (yy - 10.0) ** 2 / 8.0
+                        + (zz - 4.0) ** 2 / 3.0
+                    )
+                )
+            )
+            mask = cube > 0.05
+            threshold = np.full(cube.shape, 0.2)
+            peak_table = QTable(
+                {
+                    "z_peak": [2, 3, 4, 3],
+                    "y_peak": [7, 7, 7, 10],
+                    "x_peak": [8, 8, 8, 14],
+                    "peak_value": [0.24, 0.30, 0.23, 0.28],
+                    "mask_values": [1, 2, 3, 4],
+                }
+            )
+            output_name = directory / "peak_atlas.png"
+
+            result = write_peak_detection_channel_atlas(
+                smoothed_cube=cube,
+                cube_header=header,
+                source_mask=mask,
+                peak_table=peak_table,
+                threshold=threshold,
+                box_size=[1, 5, 5],
+                output_name=output_name,
+                source_id="141",
+                threshold_sigma=3.0,
+            )
+
+            self.assertEqual(result, output_name)
+            self.assertTrue(output_name.is_file())
+            self.assertGreater(output_name.stat().st_size, 0)
 
     def test_component_colours_follow_sorted_ids_and_are_distinct(self):
         colours = component_colour_mapping(["10", 2, "1"])

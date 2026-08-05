@@ -90,6 +90,13 @@ Summary of additions maintained in this fork
    * - Gaia-mask provenance
      - Writes the masked optical background and matching binary mask per source in
        debug mode, including query-success and masked-pixel metadata.
+   * - Peak spectral controls
+     - Expresses peak-3D smoothing and maximum suppression in km/s, converts them
+       using each cube's spectral WCS, and conservatively skips under-resolved or
+       optically unconstrained searches by default.
+   * - Peak-finder QA
+     - Writes an exact-input channel atlas with retained and adjacent-channel peak
+       markers, threshold significance, and the maximum-filter dimensions.
    * - Documentation and tests
      - Adds an operational guide and regression tests for fork-specific behavior.
 
@@ -169,6 +176,27 @@ PV footprint and contours. Catalogue and optical locations are vertical guides
 because they have no H I velocity; raw SoFiA child centres are plotted at their
 measured velocity. The PV setting defaults to false because it can add four PNGs
 per source to a complete-cluster debug run.
+
+When peak deblending and debug mode are active,
+``peak_detection_channel_atlas_source_<ID>.png`` records the earlier decision
+that created those trial children. It shows every retained peak channel from the
+frequency-smoothed cube, the parent mask and H I contours, solid markers in the
+current channel, faint markers from adjacent channels, threshold significance,
+and the exact ``[z, y, x]`` maximum-filter box. This makes multiple markers drawn
+from one spectral/spatial clump visible before the watershed is run.
+
+Peak-3D spectral scales are expressed in physical velocity units rather than
+fixed channel counts. ``input.peak_smoothing_sigma_kms`` defaults to 16 km/s and
+``input.peak_minimum_separation_kms`` defaults to 50 km/s, reproducing the
+approximate WALLABY setup while adapting to each cube's channel width. The
+conversion uses velocity axes directly. Frequency or wavelength axes require
+``RESTFRQ`` or ``RESTFREQ`` and are converted with the radio convention. The
+maximum-filter length is rounded upward to a centred odd value of at least three
+channels. When fewer than three channels sample the requested separation,
+``input.peak_underresolved_policy`` either skips peak-3D (the default) or permits
+an explicitly warned coarse three-channel search. Peak-3D also requires at least
+two valid labels from the preceding optical/forced-3D watershed and cannot create
+unconstrained child labels when that prior result is absent.
 
 The first QA image is written early and updated after counterpart searches, so it
 often survives a later watershed or trial-SoFiA failure. Visualisation errors are

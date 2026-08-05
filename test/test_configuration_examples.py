@@ -30,6 +30,13 @@ class PrintedConfigurationTests(unittest.TestCase):
                 ]
             )
             self.assertFalse(generated.input.use_peak_deblending)
+            self.assertEqual(generated.input.peak_smoothing_sigma_kms, 16.0)
+            self.assertEqual(
+                generated.input.peak_minimum_separation_kms, 50.0
+            )
+            self.assertEqual(
+                generated.input.peak_underresolved_policy, "skip"
+            )
             self.assertTrue(os.path.isfile("sofia_template.par"))
 
     def test_runtime_compatibility_defaults_are_unchanged(self):
@@ -43,6 +50,9 @@ class PrintedConfigurationTests(unittest.TestCase):
             runtime.input.deblend_optical_regions_with_multiple_moment0_peaks
         )
         self.assertTrue(runtime.input.use_peak_deblending)
+        self.assertEqual(runtime.input.peak_smoothing_sigma_kms, 16.0)
+        self.assertEqual(runtime.input.peak_minimum_separation_kms, 50.0)
+        self.assertEqual(runtime.input.peak_underresolved_policy, "skip")
 
 
 if __name__ == "__main__":

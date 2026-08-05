@@ -50,6 +50,7 @@ import numpy as np
 import os
 import shutil
 import traceback
+import warnings
 from datetime import datetime
 # -*- coding: future_fstrings -*-
 
@@ -223,20 +224,210 @@ def deblend_on_optical(cfg,data_in,optical_markers_in,outdir='./', optical_heade
    
     return sources
 
+def peak_spectral_parameters(cfg, cube_header):
+    """Translate physical peak-3D spectral settings to native channels.
+
+    The Huang et al. WALLABY implementation used a roughly 4 km/s channel
+    width, a four-channel Gaussian sigma, and a 50 km/s maximum-filter scale.
+    The configuration stores the two physical velocity scales so that the
+    same numerical channel counts are not silently reused for coarser cubes.
+    """
+    try:
+        spectral_wcs = WCS(cube_header).spectral
+        spectral_values = np.asarray(
+            spectral_wcs.pixel_to_world_values(
+                np.asarray([0.0, 1.0], dtype=float)
+            ),
+            dtype=float,
+        )
+        channel_unit = spectral_wcs.world_axis_units[0]
+    except (IndexError, TypeError, ValueError) as error:
+        raise InputError(
+            "Peak deblending requires a valid third spectral WCS axis."
+        ) from error
+
+    if spectral_values.shape != (2,) or not np.all(
+        np.isfinite(spectral_values)
+    ):
+        raise InputError(
+            "Peak deblending could not derive two finite adjacent-channel "
+            "coordinates from the spectral WCS."
+        )
+
+    if channel_unit is None or str(channel_unit).strip() == '':
+        # Preserve compatibility with the original code, which interpreted a
+        # missing spectral unit as metres per second.
+        channel_unit = u.m / u.s
+    try:
+        spectral_quantity = spectral_values * u.Unit(channel_unit)
+        if spectral_quantity.unit.is_equivalent(u.m / u.s):
+            velocity_values = spectral_quantity.to_value(u.km / u.s)
+        else:
+            rest_frequency = cube_header.get(
+                'RESTFRQ', cube_header.get('RESTFREQ')
+            )
+            if rest_frequency is None:
+                raise InputError(
+                    "Peak deblending requires RESTFRQ or RESTFREQ when the "
+                    "cube spectral axis is frequency- or wavelength-like."
+                )
+            frequency_values = spectral_quantity.to(
+                u.Hz, equivalencies=u.spectral()
+            )
+            velocity_values = frequency_values.to_value(
+                u.km / u.s,
+                equivalencies=u.doppler_radio(float(rest_frequency) * u.Hz),
+            )
+        channel_width_kms = abs(float(np.diff(velocity_values)[0]))
+    except InputError:
+        raise
+    except (TypeError, ValueError, u.UnitConversionError) as error:
+        raise InputError(
+            "Peak deblending could not convert the spectral-channel width "
+            f"to km/s; received CUNIT3={channel_unit!s}."
+        ) from error
+
+    if not np.isfinite(channel_width_kms) or channel_width_kms <= 0:
+        raise InputError(
+            "Peak deblending requires a finite, non-zero spectral channel "
+            "width."
+        )
+
+    smoothing_sigma_kms = float(cfg.input.peak_smoothing_sigma_kms)
+    minimum_separation_kms = float(
+        cfg.input.peak_minimum_separation_kms
+    )
+    policy = str(cfg.input.peak_underresolved_policy).strip().lower()
+    if not np.isfinite(smoothing_sigma_kms) or smoothing_sigma_kms < 0:
+        raise InputError(
+            "input.peak_smoothing_sigma_kms must be finite and >= 0."
+        )
+    if (
+        not np.isfinite(minimum_separation_kms)
+        or minimum_separation_kms <= 0
+    ):
+        raise InputError(
+            "input.peak_minimum_separation_kms must be finite and > 0."
+        )
+    if policy not in {'skip', 'coarse'}:
+        raise InputError(
+            "input.peak_underresolved_policy must be 'skip' or 'coarse'."
+        )
+
+    smoothing_sigma_channels = smoothing_sigma_kms / channel_width_kms
+    separation_channels = minimum_separation_kms / channel_width_kms
+    requested_window_channels = int(np.ceil(separation_channels))
+    spectral_window_channels = max(3, requested_window_channels)
+    if spectral_window_channels % 2 == 0:
+        spectral_window_channels += 1
+
+    return {
+        'channel_width_kms': channel_width_kms,
+        'smoothing_sigma_kms': smoothing_sigma_kms,
+        'smoothing_sigma_channels': smoothing_sigma_channels,
+        # Kernels narrower than half a native channel are effectively delta
+        # functions and cannot reproduce the requested physical smoothing.
+        'apply_smoothing': smoothing_sigma_channels >= 0.5,
+        'minimum_separation_kms': minimum_separation_kms,
+        'separation_channels': separation_channels,
+        'requested_window_channels': requested_window_channels,
+        'spectral_window_channels': spectral_window_channels,
+        'underresolved': separation_channels < 3.0,
+        'policy': policy,
+    }
+
+
+def _valid_prior_peak_labels(previous_deblend):
+    """Return the positive finite labels available to constrain peak-3D."""
+    if previous_deblend is None:
+        return np.asarray([], dtype=int)
+    previous_array = np.asarray(previous_deblend)
+    finite_values = previous_array[np.isfinite(previous_array)]
+    return np.unique(finite_values[finite_values > 0])
+
+
 def deblend_on_peaks(cfg,cube,cube_mask=None,previous_deblend=None,outdir='./',
         source_id = 'unknown'): 
     
     if cfg.general.verbose:
         print(f"Running peak deblending for the cube {source_id}. \n ")
-        print("Starting with smoothing the cube in frequency to find the peaks.")
-        print(f'We first smooth the cube')
-    cube_smooth = freq_smooth(cube[0].data, smooth=4.0)
+        print("Starting the physically scaled spectral peak search.")
+
+    spectral = peak_spectral_parameters(cfg, cube[0].header)
+    if cfg.general.verbose:
+        smoothing_description = (
+            f"Gaussian sigma {spectral['smoothing_sigma_channels']:.3f} "
+            "channel(s)"
+            if spectral['apply_smoothing']
+            else "no additional smoothing (requested sigma is below half "
+            "a native channel)"
+        )
+        print(
+            "Peak spectral configuration: "
+            f"channel width={spectral['channel_width_kms']:.3f} km/s, "
+            f"{smoothing_description}, requested separation="
+            f"{spectral['minimum_separation_kms']:.3f} km/s "
+            f"({spectral['separation_channels']:.3f} channels), centred "
+            f"window={spectral['spectral_window_channels']} channels."
+        )
+
+    skip_reasons = []
+    if spectral['underresolved'] and spectral['policy'] == 'skip':
+        skip_reasons.append(
+            "the requested peak separation spans only "
+            f"{spectral['separation_channels']:.2f} native channels "
+            "(< 3) and input.peak_underresolved_policy=skip"
+        )
+    prior_labels = _valid_prior_peak_labels(previous_deblend)
+    if len(prior_labels) < 2:
+        skip_reasons.append(
+            "fewer than two valid optical/forced-3D labels are available; "
+            "peak-3D is not allowed to invent unconstrained child labels"
+        )
+    if skip_reasons:
+        warnings.warn(
+            f"Skipping peak deblending for source {source_id}: "
+            + "; ".join(skip_reasons)
+            + ". The existing optical result or unsplit parent will be used.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return [False, 0]
+
+    if spectral['underresolved']:
+        warnings.warn(
+            f"Peak deblending for source {source_id} is spectrally "
+            f"under-resolved ({spectral['separation_channels']:.2f} "
+            "channels across the requested separation). Proceeding with "
+            f"the coarse centred {spectral['spectral_window_channels']}-"
+            "channel window.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+    if spectral['apply_smoothing']:
+        cube_smooth = freq_smooth(
+            cube[0].data,
+            smooth=spectral['smoothing_sigma_channels'],
+        )
+    else:
+        # find_peaks masks its input in place, so retain an independent array
+        # even when no convolution is requested.
+        cube_smooth = np.array(cube[0].data, copy=True)
     if cfg.general.debug:
-        fits.writeto(f"{outdir}debug_products/smoothed_cube.fits", cube_smooth,
-                header=cube[0].header, overwrite=True)
+        smoothed_header = copy.deepcopy(cube[0].header)
+        smoothed_header['PKDVKMS'] = spectral['channel_width_kms']
+        smoothed_header['PKSGKMS'] = spectral['smoothing_sigma_kms']
+        smoothed_header['PKSGCH'] = spectral['smoothing_sigma_channels']
+        smoothed_header['PKWNCH'] = spectral['spectral_window_channels']
+        smoothed_header['PKPOLICY'] = spectral['policy']
+        fits.writeto(
+            f"{outdir}debug_products/smoothed_cube.fits",
+            cube_smooth,
+            header=smoothed_header,
+            overwrite=True,
+        )
     wcs = WCS(cube[0].header)
-    #Is this always m/s?
-    velocity_width = wcs.wcs.cdelt[2]* u.m/u.s
     # We actually do not smooth the mask but let's make a version
     # so we could easily change this
     if not cube_mask[0] is None:
@@ -245,10 +436,14 @@ def deblend_on_peaks(cfg,cube,cube_mask=None,previous_deblend=None,outdir='./',
         mask_smooth = copy.deepcopy(cube[0].data)
         mask_smooth[cube[0].data < 1e-6] = 0.
 
-    if not previous_deblend is None:
-        if cfg.general.verbose:
-            print("We have a previous deblended mask, so we match it to the current cube size.")
-        previous_deblend = match_size(cube[0].data, previous_deblend,max=True)
+    if cfg.general.verbose:
+        print(
+            "Using the valid optical deblending labels "
+            f"{prior_labels.tolist()} to constrain peak markers."
+        )
+    previous_deblend = match_size(
+        cube[0].data, previous_deblend, max=True
+    )
     
     ## Step 2: peak-3D ##
     if cfg.general.verbose:
@@ -263,14 +458,17 @@ def deblend_on_peaks(cfg,cube,cube_mask=None,previous_deblend=None,outdir='./',
     else:
         #If we have no header we gamble that the fwhm is 3 pixels
         pix_fwhm = 3
-    #Make a box size of 2 FWHM
-    least_pixels = int(np.abs(((50.*u.km/u.s)/velocity_width.to(u.km/u.s)).value))
-    box_size = [least_pixels,int(pix_fwhm),int(pix_fwhm)]  # size of the box to find peaks in
+    box_size = [
+        spectral['spectral_window_channels'],
+        int(pix_fwhm),
+        int(pix_fwhm),
+    ]
     if cfg.general.verbose:
         print(f"Using a box size of {box_size} to find peaks.")
     peaks,markers3d = find_peaks(cfg,cube_smooth, threshold, box_size=box_size, npeaks=npeaks,      # this is fragile at the moment ...
                 mask=mask_smooth,previous_deblend =previous_deblend,outdir=outdir,
-                cube_header=cube[0].header,num_processes=cfg.general.ncpu)
+                cube_header=cube[0].header,num_processes=cfg.general.ncpu,
+                source_id=source_id)
     if cfg.general.verbose:
         print(f"Found {len(peaks)} peaks in the cubelet {source_id}.")
    
