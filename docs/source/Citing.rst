@@ -38,10 +38,11 @@ following references:
    moment-0 support filter, targeted optical-region deblending, and per-source
    Gaia-mask diagnostics.
 
-   The optional RA-velocity and Dec-velocity QA diagnostics were added after
-   ``v1.1.0``, in commit
-   ``b215ca0da755fad7dbd52bc442b2f828796a2352``. Until a later release contains
-   them, cite that full commit when those products contribute to the scientific
+   The optional RA-velocity and Dec-velocity QA diagnostics, physically scaled
+   and optically constrained peak-3D route, and peak-detection channel atlas are
+   part of the post-``v1.1.0`` implementation in commit
+   ``611f6ae205f5d0907b61163af4ed0190d79a403a``. Until a later release contains
+   them, cite that full commit when those paths contribute to the scientific
    workflow.
 
 #. **Peter Kamphuis's original package.** This acknowledges the software
@@ -101,13 +102,13 @@ the target journal's conventions:
      note    = {Computer software}
    }
 
-   @software{maina_deblend_sofia_detections_b215ca0_2026,
+   @software{maina_deblend_sofia_detections_611f6ae_2026,
      author  = {Maina, Eric},
      title   = {deblend-sofia-detections},
-     version = {Git commit b215ca0da755fad7dbd52bc442b2f828796a2352},
+     version = {Git commit 611f6ae205f5d0907b61163af4ed0190d79a403a},
      year    = {2026},
-     url     = {https://github.com/3rico/deblend_sofia_detections/tree/b215ca0da755fad7dbd52bc442b2f828796a2352},
-     note    = {Computer software; post-v1.1.0 position-velocity QA implementation}
+     url     = {https://github.com/3rico/deblend_sofia_detections/tree/611f6ae205f5d0907b61163af4ed0190d79a403a},
+     note    = {Computer software; post-v1.1.0 PV and resolution-aware peak-3D implementation}
    }
 
    @software{kamphuis_deblend_sofia_detections_2026,

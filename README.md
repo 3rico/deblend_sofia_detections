@@ -24,12 +24,12 @@ The notes are pinned to reproducible Git revisions:
 | Peter Kamphuis's original project | [`v0.0.4` / `a6daef3`](https://github.com/PeterKamphuis/deblend_sofia_detections/commit/a6daef3) | Foundation and reference revision from which this fork developed. |
 | This fork's previous tagged release | [`v1.0.0` / `d78fa1b`](https://github.com/3rico/deblend_sofia_detections/commit/d78fa1b) | Tagged baseline containing selected-source controls, failure reporting, optical QA, multi-plane FITS support, and manual-only markers. |
 | This fork's current release | [`v1.1.0`](https://github.com/3rico/deblend_sofia_detections/tree/v1.1.0) | Adds automatic DR10 counterparts, optional moment-0 support filtering, targeted optical-region deblending, Gaia-mask diagnostics, and corrected fork-maintainer metadata. |
-| Current documented development implementation | [`b215ca0`](https://github.com/3rico/deblend_sofia_detections/commit/b215ca0) | Post-`v1.1.0` implementation adding opt-in RA-velocity and Dec-velocity QA diagnostics. |
+| Current documented development implementation | [`611f6ae`](https://github.com/3rico/deblend_sofia_detections/commit/611f6ae) | Post-`v1.1.0` implementation adding PV diagnostics, physically scaled and constrained peak-3D behavior, and the peak channel atlas. |
 
-Committed additions through `b215ca0` are described. Scientific analyses using
-the PV diagnostics should record and cite the full commit until they are included
-in a later tagged release; analyses using only the release functionality can cite
-`v1.1.0`.
+Committed additions through `611f6ae` are described. Scientific analyses using
+the PV diagnostics or revised peak-3D route should record and cite the full commit
+until they are included in a later tagged release; analyses using only the release
+functionality can cite `v1.1.0`.
 
 ### Additions maintained in this fork
 
@@ -1173,10 +1173,12 @@ Version `v1.1.0` includes the automatic DR10 counterpart path, optional moment-0
 support filter, targeted optical-region deblending, and per-source Gaia-mask
 diagnostics. Cite `v1.1.0` when any of these paths contributes to the analysis.
 
-The optional RA-velocity and Dec-velocity QA diagnostics were added after
-`v1.1.0`, in commit `b215ca0da755fad7dbd52bc442b2f828796a2352`. Until a later
-release contains them, cite that full commit when those products contribute to
-the scientific workflow.
+The optional RA-velocity and Dec-velocity QA diagnostics, physically scaled and
+optically constrained peak-3D route, and peak-detection channel atlas are part of
+the post-`v1.1.0` implementation in commit
+`611f6ae205f5d0907b61163af4ed0190d79a403a`. Until a later release contains
+them, cite that full commit when those paths contribute to the scientific
+workflow.
 
 Suggested methods wording:
 

@@ -36,11 +36,11 @@ The notes are intentionally pinned to exact committed states:
 * the current release,
   `v1.1.0 <https://github.com/3rico/deblend_sofia_detections/tree/v1.1.0>`_;
 * the current documented development implementation, commit
-  `b215ca0 <https://github.com/3rico/deblend_sofia_detections/commit/b215ca0>`_.
+  `611f6ae <https://github.com/3rico/deblend_sofia_detections/commit/611f6ae>`_.
 
-Committed additions through ``b215ca0`` are described. Scientific users of the
-post-``v1.1.0`` position-velocity diagnostics should record and cite the full Git
-commit until a later release contains them.
+Committed additions through ``611f6ae`` are described. Scientific users of the
+post-``v1.1.0`` position-velocity diagnostics or revised peak-3D route should
+record and cite the full Git commit until a later release contains them.
 
 The fork retains the original project's watershed method, SoFiA input-product
 conventions, counterpart-based filtering, master-mask update, and final field
@@ -432,3 +432,7 @@ Fork addition history
 * ``b215ca0`` — opt-in RA-velocity and Dec-velocity catalogue and raw-child QA
   projections, spectral-WCS conversion, non-fatal plotting integration, and
   focused regression tests.
+* ``611f6ae`` — physical velocity-scale peak smoothing and separation,
+  conservative under-resolution policy, required optical label constraints,
+  peak-detection channel atlas, frequency-axis support, documentation, and
+  regression tests.

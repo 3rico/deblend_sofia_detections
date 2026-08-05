@@ -8,9 +8,10 @@ Introduction
 
   We thank Peter Kamphuis for creating and openly sharing the original package on
   which this fork is based. This configuration reference covers the committed
-  implementation through ``b215ca0``. Automatic DR10 counterparts, targeted
+  implementation through ``611f6ae``. Automatic DR10 counterparts, targeted
   optical-region deblending, and Gaia-mask diagnostics are included in ``v1.1.0``;
-  the position-velocity QA setting is newer than that tag. See
+  the position-velocity QA setting and revised peak-3D controls are newer than
+  that tag. See
   :doc:`Fork_Differences` for the version-pinned lineage and record the exact
   release or commit used for scientific work.
 
