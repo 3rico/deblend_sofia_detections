@@ -257,6 +257,12 @@ def matched_counterpart_positions(match_table):
     for prefix, catalogue, name_column, confirmation_name in (
         ("Manual", "Manual match", "Manual_Name", "Manual_spectroscopic"),
         ("DR10", "Legacy Surveys DR10 match", "DR10_Name", "DR10_counterpart"),
+        (
+            "INTERNET",
+            "Internet catalogue match",
+            "INTERNET_Object Name",
+            "INTERNET_spectroscopic",
+        ),
         ("NED", "NED match", "NED_Object Name", "NED_spectroscopic"),
     ):
         confirmed_column = _column_name(
