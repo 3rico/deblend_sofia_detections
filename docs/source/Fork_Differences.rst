@@ -14,10 +14,11 @@ technical foundation on which this fork depends. The watershed method also follo
 the work of Qifeng Huang and collaborators, who retain credit for the underlying
 method and implementation lineage.
 
-This page records provenance and version-specific additions so users can tell
-which settings and outputs belong to the code they are running. The description is
-descriptive rather than evaluative: the additions reflect the operational needs of
-a particular large-field workflow and may not be appropriate for every use case.
+This page records both the upstream work incorporated here and the
+version-specific fork additions, so users can tell which settings and outputs
+belong to the code they are running. The description is descriptive rather than
+evaluative: the fork additions reflect the operational needs of a particular
+large-field workflow and may not be appropriate for every use case.
 
 For scientific use, :doc:`Citing` gives separate citations for this fork, Peter
 Kamphuis's original package, and the Huang et al. method paper, together with
@@ -29,18 +30,41 @@ Version scope
 
 The notes are intentionally pinned to exact committed states:
 
-* Peter Kamphuis's original project at release ``v0.0.4``, commit
+* the historical fork point, Peter Kamphuis's ``v0.0.4`` release at
   `a6daef3 <https://github.com/PeterKamphuis/deblend_sofia_detections/commit/a6daef3>`_;
+* Peter's latest tagged release, ``v0.0.5`` at
+  `008fd44 <https://github.com/PeterKamphuis/deblend_sofia_detections/commit/008fd44>`_;
+* Peter's current ``main``,
+  `ad9d89d <https://github.com/PeterKamphuis/deblend_sofia_detections/commit/ad9d89d>`_;
 * this fork's previous tagged release, ``v1.0.0``, commit
   `d78fa1b <https://github.com/3rico/deblend_sofia_detections/commit/d78fa1b>`_;
 * the current release,
   `v1.1.0 <https://github.com/3rico/deblend_sofia_detections/tree/v1.1.0>`_;
-* the current documented development implementation, commit
-  `611f6ae <https://github.com/3rico/deblend_sofia_detections/commit/611f6ae>`_.
+* the current fork integration baseline,
+  `37c45f8 <https://github.com/3rico/deblend_sofia_detections/commit/37c45f8>`_,
+  which merges Peter's ``ad9d89d`` into the post-``v1.1.0`` fork.
 
-Committed additions through ``611f6ae`` are described. Scientific users of the
-post-``v1.1.0`` position-velocity diagnostics or revised peak-3D route should
-record and cite the full Git commit until a later release contains them.
+Status verified on 18 August 2026: scientific-code integration commit
+``37c45f8`` contains every upstream commit through ``ad9d89d`` and has 19 fork
+commits beyond it. Documentation and generated-example maintenance may follow
+that merge without changing the watershed algorithms. ``version.py`` still
+reports ``1.1.0``, so any checkout after the tag is a post-release development
+state despite that runtime version string. Scientific users should record
+``git rev-parse HEAD`` until a later fork release contains the integrated state.
+
+Peter's ``v0.0.5`` scientific release is now incorporated
+-----------------------------------------------------------
+
+The current fork includes, and credits to Peter's upstream work, the direct
+``deblend_cube`` cube-and-mask workflow, structured ``logging.*`` controls, the
+optional ``time_deblend`` profiler entry point, NED/SIMBAD query and cache
+controls, and the release's performance, flow, and bug fixes. The six commits on
+Peter's ``main`` after ``v0.0.5`` change only the package-publishing workflow; no
+later scientific-code difference needs to be reconciled at this baseline.
+
+These inherited capabilities are not classified as additions maintained in this
+fork. The fork began from ``v0.0.4``, but the relevant present-day comparison is
+Peter's current ``main`` at ``ad9d89d``.
 
 The fork retains the original project's watershed method, SoFiA input-product
 conventions, counterpart-based filtering, master-mask update, and final field
@@ -53,6 +77,9 @@ Gaia-mask provenance products.
 
 Summary of additions maintained in this fork
 --------------------------------------------
+
+Every item below remains a fork-specific difference relative to Peter's current
+``main`` at ``ad9d89d``.
 
 .. list-table::
    :header-rows: 1
@@ -90,6 +117,9 @@ Summary of additions maintained in this fork
    * - Gaia-mask provenance
      - Writes the masked optical background and matching binary mask per source in
        debug mode, including query-success and masked-pixel metadata.
+   * - Position-velocity QA
+     - Optionally writes RA-velocity and Dec-velocity views of catalogue context
+       and raw trial components using the same colours as the spatial overlays.
    * - Peak spectral controls
      - Expresses peak-3D smoothing and maximum suppression in km/s, converts them
        using each cube's spectral WCS, and conservatively skips under-resolved or
@@ -97,6 +127,10 @@ Summary of additions maintained in this fork
    * - Peak-finder QA
      - Writes an exact-input channel atlas with retained and adjacent-channel peak
        markers, threshold significance, and the maximum-filter dimensions.
+   * - Generated starter profile
+     - Retains Peter's ``input``, ``sofia``, ``logging``, ``general``, and
+       ``directories`` groups while applying the fork's recommended
+       DR10/moment-0 starter choices.
    * - Documentation and tests
      - Adds an operational guide and regression tests for fork-specific behavior.
 
@@ -436,3 +470,6 @@ Fork addition history
   conservative under-resolution policy, required optical label constraints,
   peak-detection channel atlas, frequency-axis support, documentation, and
   regression tests.
+* ``37c45f8`` — integrates Peter Kamphuis's ``v0.0.5`` scientific changes and
+  subsequent publishing-workflow state through ``ad9d89d`` while retaining the
+  fork-maintained controls and QA paths above.

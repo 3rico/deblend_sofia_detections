@@ -8,10 +8,12 @@ Introduction
 
   We thank Peter Kamphuis for creating and openly sharing the original package on
   which this fork is based. This configuration reference covers the committed
-  implementation through ``611f6ae``. Automatic DR10 counterparts, targeted
-  optical-region deblending, and Gaia-mask diagnostics are included in ``v1.1.0``;
-  the position-velocity QA setting and revised peak-3D controls are newer than
-  that tag. See
+  integration baseline ``37c45f8``, which contains Peter's current ``main`` at
+  ``ad9d89d``. Peter's ``v0.0.5`` logging, profiling, internet-cache, and direct
+  cube/mask controls are therefore included. Automatic DR10 counterparts,
+  targeted optical-region deblending, and Gaia-mask diagnostics are included in
+  this fork's ``v1.1.0``; the position-velocity QA setting and revised peak-3D
+  controls are newer than that tag. See
   :doc:`Fork_Differences` for the version-pinned lineage and record the exact
   release or commit used for scientific work.
 
@@ -31,6 +33,9 @@ The YAML hierarchy follows these top-level configuration groups:
    class Defaults:
        print_examples: bool = False
        configuration_file: Optional[str] = None
+       input: Input = field(default_factory=Input)
+       general: General = field(default_factory=General)
+       logging: Logging = field(default_factory=Logging)
        directories: Directories = field(default_factory=Directories)
        internal: Internal = field(default_factory=Internal)
        sofia: Sofia = field(default_factory=Sofia)
@@ -43,8 +48,11 @@ Running ``deblend print_examples=true`` writes all user-facing settings to
 compatibility defaults documented below. The generated
 configuration still contains ``peak_smoothing_sigma_kms``,
 ``peak_minimum_separation_kms``, and ``peak_underresolved_policy`` so peak-3D can
-be enabled later without relying on implicit channel counts. The generated
-``directories.data_directory: ???`` value must be replaced before use.
+be enabled later without relying on implicit channel counts. It also includes the
+``sofia`` and ``logging`` groups introduced upstream in ``v0.0.5``. For a normal
+``deblend`` run, replace ``input.sofia_parameters`` with the original full-field
+SoFiA parameter file. For ``deblend_cube``, provide ``sofia.original_data_cube``
+and ``sofia.original_mask`` instead.
 
 Input Keywords
 --------------
@@ -336,9 +344,9 @@ General Keywords
 
   *str, optional, default = 'Ellipse'*
 
-  The region to use for finding counterparts. The options are 'Beam', the size of the HI beam,
-  '3Beam', three times the size of the HI beam, 'Box', the rectangular region around the source, 'Ellipse',
-  10% of the ellipse major axis  as fitted by sofia, or 'Full_Ellipse', the full ellipse as fitted by sofia. The minimum size is the beam.
+  Compatibility field retained after the upstream integration. Current
+  counterpart searches read ``input.counterpart_region``; set that input keyword
+  rather than this general alias in new configurations.
 
 **debug**:
 
@@ -428,7 +436,7 @@ Directories
 
 **data_directory**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The directory where the data cubes are stored. This is used to find the data cubes for the deblending process. If not specified it is assumed that the data cubes are in the run_directory.
 
@@ -448,47 +456,60 @@ Sofia Keywords
 
 *Specified with sofia.*
 
-!!!!!! Normally these would be read from the sofia input parameter file but we can also specify them in the .yml file if we want to override the values in the .par file. This can be useful if we want to run the deblending process on a different data cube than the one used for the SoFiA run or if we want to use a different parameter file for the deblending process.
-If we do not have a .par file we can use deblend_cube instead of deblend and specify sofia.original_data_cube=<HI data cube.fits> sofia.original_mask=<blended mask.fits>
+For a normal ``deblend`` run these values are read from the original SoFiA
+parameter file. Peter's ``v0.0.5`` also provides ``deblend_cube`` for a cube and
+mask without a ``.par`` file::
+
+  deblend_cube sofia.original_data_cube=/path/cube.fits sofia.original_mask=/path/mask.fits
+
+That path creates and works on a ``*_deblended`` copy of the supplied mask.
 
 **original_data_cube**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The original data cube used for the SoFiA run. This is used to find the data cube for the deblending process. If not specified it is assumed that the data cube is in the run_directory or the data_directory.
 
+**original_mask**:
+
+  *str, optional, default = ''*
+
+  Original labelled mask used by ``deblend_cube``. The direct cube-and-mask path
+  copies this file to a sibling name ending in ``_deblended`` and processes the
+  copy, preserving the supplied mask.
+
 **directory**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The directory where the SoFiA run is located. This is used to find the input .par file and any other input files for the deblending process. If not specified it is assumed that the SoFiA run is in the run_directory.
 
 **parameter_file**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The input .par file containing the SoFiA run parameters. This is used to find the input .par file for the deblending process. If not specified it is assumed that the .par file is in the run_directory.
 
 **parameter_path**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The full path to the input .par file containing the SoFiA run parameters. This can be used to specify the location of the .par file if it is not in the run_directory.
 
 **basename**: 
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The basename used for the SoFiA run.  
 
 **catalogue**:
 
-  *str, optional, default = MISSING*
+  *str, optional, default = ''*
 
   The catalogue file used for the SoFiA run.
 
-Internal Keywords
------------------
+Logging Keywords
+----------------
 
 *Specified with logging.*
 
@@ -520,4 +541,18 @@ Internal Keywords
 **log_file**
   *str, optional, default = 'Log.txt'*
 
-  The full width at half maximum (FWHM) of the kernel used for smoothing the optical image.
+  Name of the log file inside ``logging.log_directory``.
+
+**debug_functions**
+  *list of str, optional, default = [NONE]*
+
+  Function-level debug selection used by Peter's logging framework. Values are
+  normalised to uppercase; ``ALL`` enables every supported function diagnostic
+  and ``NONE`` disables them. This is separate from ``general.debug``, which
+  controls the fork's scientific QA products.
+
+**save_counterpart_table**
+  *bool, optional, default = False*
+
+  If True, save the combined internet/manual counterpart table in the ancillary
+  tables directory.

@@ -43,7 +43,7 @@ create_package_name def_file=cube.fits error_generator=tirshaker
     if cfg_input.print_examples:
         default_name = f'{__name__.split(".")[0]}_default.yml' 
         masked_copy = OmegaConf.masked_copy(cfg,\
-                    ['input','general','directories'])
+                    ['input','sofia','logging','general','directories'])
         # The printed file is a recommended v1.1 starter configuration rather
         # than a byte-for-byte dump of the compatibility defaults.  Keep these
         # choices local to print_examples so existing configurations and

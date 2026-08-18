@@ -39,16 +39,16 @@ following references:
    Gaia-mask diagnostics.
 
    The optional RA-velocity and Dec-velocity QA diagnostics, physically scaled
-   and optically constrained peak-3D route, and peak-detection channel atlas are
-   part of the post-``v1.1.0`` implementation in commit
-   ``611f6ae205f5d0907b61163af4ed0190d79a403a``. Until a later release contains
-   them, cite that full commit when those paths contribute to the scientific
+   and optically constrained peak-3D route, peak-detection channel atlas, and
+   Peter's integrated ``v0.0.5`` work are present together at integration commit
+   ``37c45f8b1693394f0978aeb119de3dc7b72e5c6c``. Until a later release contains
+   that state, cite the full commit when those paths contribute to the scientific
    workflow.
 
 #. **Peter Kamphuis's original package.** This acknowledges the software
    foundation from which the fork developed:
 
-   Kamphuis, P. (2026). *deblend_sofia_detections* (Version 0.0.4) [Computer
+   Kamphuis, P. (2026). *deblend_sofia_detections* (Version 0.0.5) [Computer
    software]. https://github.com/PeterKamphuis/deblend_sofia_detections
 
 #. **The scientific method paper.** Cite this when the watershed-deblending
@@ -69,13 +69,12 @@ Suggested wording
 
 A methods section could say:
 
-   H I detections were deblended with ``deblend-sofia-detections`` v1.1.0
-   (Maina 2026), a fork of Peter Kamphuis's ``deblend_sofia_detections`` v0.0.4
+   H I detections were deblended with ``deblend-sofia-detections`` commit ``37c45f8``
+   (Maina 2026), incorporating Peter Kamphuis's ``deblend_sofia_detections`` v0.0.5
    (Kamphuis 2026), using the watershed-deblending approach described by Huang et
    al. (2025).
 
-Replace ``v1.1.0`` with the exact later release or full Git commit if another
-version was used.
+Replace the example commit with the exact later release or full Git commit used.
 
 An acknowledgements section may additionally say:
 
@@ -102,19 +101,19 @@ the target journal's conventions:
      note    = {Computer software}
    }
 
-   @software{maina_deblend_sofia_detections_611f6ae_2026,
+   @software{maina_deblend_sofia_detections_37c45f8_2026,
      author  = {Maina, Eric},
      title   = {deblend-sofia-detections},
-     version = {Git commit 611f6ae205f5d0907b61163af4ed0190d79a403a},
+     version = {Git commit 37c45f8b1693394f0978aeb119de3dc7b72e5c6c},
      year    = {2026},
-     url     = {https://github.com/3rico/deblend_sofia_detections/tree/611f6ae205f5d0907b61163af4ed0190d79a403a},
-     note    = {Computer software; post-v1.1.0 PV and resolution-aware peak-3D implementation}
+     url     = {https://github.com/3rico/deblend_sofia_detections/tree/37c45f8b1693394f0978aeb119de3dc7b72e5c6c},
+     note    = {Computer software; post-v1.1.0 fork with Peter Kamphuis v0.0.5 integrated}
    }
 
    @software{kamphuis_deblend_sofia_detections_2026,
      author  = {Kamphuis, Peter},
      title   = {deblend_sofia_detections},
-     version = {0.0.4},
+     version = {0.0.5},
      year    = {2026},
      url     = {https://github.com/PeterKamphuis/deblend_sofia_detections},
      note    = {Computer software}

@@ -27,10 +27,15 @@ the original package on which this work is based. The core watershed workflow,
 SoFiA integration, and project structure originate in that project and in the
 method developed by Qifeng Huang and collaborators.
 
-For version clarity, the fork-specific notes are pinned from Peter's ``v0.0.4``
-release (``a6daef3``), through this fork's ``v1.0.0`` release (``d78fa1b``), to
-the ``v1.1.0`` release and current documented development commit ``611f6ae``.
-They cover
+For version clarity, the notes distinguish the historical ``v0.0.4`` fork point
+from Peter's latest scientific release, ``v0.0.5`` (``008fd44``), his current
+``main`` (``ad9d89d``), this fork's ``v1.0.0`` and ``v1.1.0`` releases, and the
+current integrated fork baseline (``37c45f8``). The integrated baseline contains
+all of Peter's current ``main`` plus 19 fork commits. It therefore includes
+Peter's direct cube-and-mask workflow, logging/profiling support, internet-
+catalogue cache controls, and ``v0.0.5`` fixes as upstream contributions.
+
+Fork-maintained additions relative to Peter's current ``main`` include
 selected-source runs, source-level failure reporting, QA overlays,
 multi-dimensional optical FITS support, a conversion utility, manual-only marker
 control, automatic Legacy Surveys DR10 positional counterparts, optional

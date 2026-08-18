@@ -9,11 +9,12 @@ the original package, making it openly available, and providing the implementati
 and project structure on which this fork depends. The underlying watershed method
 also follows the work of Qifeng Huang and collaborators, credited below.
 
-The purpose of this section is attribution and version clarity. It records which
-options and support tools were added in this fork so users can choose the correct
-documentation for the code they are running. These notes are descriptive rather
-than evaluative: the additions reflect the needs of a particular large-field
-deblending workflow and are not assumed to be preferable for every use case.
+The purpose of this section is attribution and version clarity. It records both
+the upstream work now incorporated here and the options maintained specifically
+in this fork, so users can choose the correct documentation for the code they are
+running. These notes are descriptive rather than evaluative: the fork additions
+reflect the needs of a particular large-field workflow and are not assumed to be
+preferable for every use case.
 
 ### Version scope
 
@@ -21,17 +22,43 @@ The notes are pinned to reproducible Git revisions:
 
 | Project state | Revision | Role in this documentation |
 | --- | --- | --- |
-| Peter Kamphuis's original project | [`v0.0.4` / `a6daef3`](https://github.com/PeterKamphuis/deblend_sofia_detections/commit/a6daef3) | Foundation and reference revision from which this fork developed. |
+| Original fork baseline | Peter Kamphuis’s [`v0.0.4` / `a6daef3`](https://github.com/PeterKamphuis/deblend_sofia_detections/commit/a6daef3) | Historical reference revision from which the fork-specific development began. It is no longer Peter’s latest release. |
+| Peter’s latest tagged release | [`v0.0.5` / `008fd44`](https://github.com/PeterKamphuis/deblend_sofia_detections/commit/008fd44) | Adds Peter’s logging/profiling framework, direct cube-and-mask workflow, internet-catalogue cache controls, and substantial flow, performance, and bug fixes. |
+| Peter’s current `main` | [`ad9d89d`](https://github.com/PeterKamphuis/deblend_sofia_detections/commit/ad9d89d) | `v0.0.5` plus six publishing-workflow commits. There are no later scientific-code changes relative to the tag. |
 | This fork's previous tagged release | [`v1.0.0` / `d78fa1b`](https://github.com/3rico/deblend_sofia_detections/commit/d78fa1b) | Tagged baseline containing selected-source controls, failure reporting, optical QA, multi-plane FITS support, and manual-only markers. |
 | This fork's current release | [`v1.1.0`](https://github.com/3rico/deblend_sofia_detections/tree/v1.1.0) | Adds automatic DR10 counterparts, optional moment-0 support filtering, targeted optical-region deblending, Gaia-mask diagnostics, and corrected fork-maintainer metadata. |
-| Current documented development implementation | [`611f6ae`](https://github.com/3rico/deblend_sofia_detections/commit/611f6ae) | Post-`v1.1.0` implementation adding PV diagnostics, physically scaled and constrained peak-3D behavior, and the peak channel atlas. |
+| Current fork integration baseline | [`37c45f8`](https://github.com/3rico/deblend_sofia_detections/commit/37c45f8) | Merges Peter’s current `upstream/main` into the post-`v1.1.0` fork, after the PV diagnostics, physically scaled/constrained peak-3D behavior, and peak channel atlas. |
 
-Committed additions through `611f6ae` are described. Scientific analyses using
-the PV diagnostics or revised peak-3D route should record and cite the full commit
-until they are included in a later tagged release; analyses using only the release
-functionality can cite `v1.1.0`.
+Status verified on 18 August 2026: scientific-code integration commit `37c45f8`
+contains every commit in Peter’s `ad9d89d` and has 19 fork commits beyond it.
+Documentation and generated-example maintenance may follow that merge without
+changing the watershed algorithms. The package metadata still reports `1.1.0`,
+but any checkout after the tag is a post-release development state. Scientific
+analyses should therefore record `git rev-parse HEAD` and cite the exact commit
+rather than relying on the runtime version string alone.
+
+### Peter’s `v0.0.5` work now incorporated here
+
+The current fork includes Peter’s latest scientific release rather than merely
+being compared with it. Inherited upstream capabilities include:
+
+- `deblend_cube`, which can start from an H I cube and mask without requiring an
+  existing SoFiA `.par` file;
+- structured `logging.*` controls and the optional `time_deblend` profiling entry
+  point;
+- `input.internet_query`, `input.spectroscopic_manual_counterparts`,
+  `input.clear_internet_cache`, and cached NED/SIMBAD counterpart tables; and
+- Peter’s `v0.0.5` performance, flow, and bug-fix work.
+
+These are Peter’s upstream contributions and are intentionally not presented as
+fork-specific additions below. The commits after `v0.0.5` on Peter’s `main`
+change only the package-publishing workflow.
 
 ### Additions maintained in this fork
+
+The following table is relative to Peter’s current `main` at `ad9d89d`, not the
+older `v0.0.4` fork point. Each item remains present in the diff from upstream to
+the current fork integration baseline.
 
 | Area | Addition and intended use |
 | --- | --- |
@@ -48,6 +75,7 @@ functionality can cite `v1.1.0`.
 | Peak spectral controls | Peak-3D smoothing and local-maximum separation are configured in km/s, converted from each cube's spectral WCS, and skipped conservatively when the requested separation is under-resolved. |
 | Peak-finder QA | A channel atlas shows the exact smoothed H I channels, threshold significance, adjacent-channel duplicates, and marker IDs that seed the optional 3-D peak watershed. |
 | Gaia-mask provenance | Debug mode writes the optical cutout immediately after Gaia masking and the matching binary mask, including query-success and masked-pixel metadata. |
+| Generated starter profile | `print_examples=true` retains Peter’s `input`, `sofia`, `logging`, `general`, and `directories` groups while applying the fork’s recommended DR10/moment-0 starter choices. |
 | Documentation and tests | The fork includes an operational guide and focused regression tests for its version-specific controls and QA paths. |
 
 ### Detailed addition notes
@@ -442,6 +470,22 @@ ellipse measurements, and noise/width measurements.
 | The generated `sofia_template.par` | No | It is an internal template for measuring proposed child masks. |
 | The generated `deblend_sofia.par` | No | The program creates it when re-parameterising the updated field mask. |
 
+### Direct cube-and-mask mode inherited from Peter's `v0.0.5`
+
+If you have a single-detection H I cube and matching labelled mask but no completed
+SoFiA `.par`-based product tree, use Peter's `deblend_cube` entry point:
+
+```bash
+deblend_cube \
+  sofia.original_data_cube=/data/source_cube.fits \
+  sofia.original_mask=/data/source_mask.fits
+```
+
+The command validates both inputs and creates `source_mask_deblended.fits` beside
+the supplied mask before watershed processing, so the input mask is retained. If
+a valid SoFiA parameter file is also supplied, the code can rerun SoFiA after a
+successful split; without one, it cannot regenerate a complete field catalogue.
+
 ## Make a safe working copy
 
 Copy the cube, original `.par` file, catalogue, mask, moment maps, and cubelet
@@ -516,12 +560,15 @@ input:
   peak_underresolved_policy: skip
   maximum_no_peaks: 5
   compactness: 0.0
+  internet_query: ALL
+  spectroscopic_manual_counterparts: true
+  clear_internet_cache: false
+  counterpart_region: Ellipse
 
 general:
   verbose: true
   ncpu: 1
   optical_pixel_scale: 5.0
-  counterpart_region: Ellipse
   debug: true
   debug_pv_plots: true
 
@@ -607,8 +654,10 @@ input:
 These are generated-example choices, not changes to the compatibility defaults
 listed below. The three peak settings are included even though the recommended
 starter disables peak-3D, so a later opt-in does not depend on hidden channel-count
-assumptions. The user must still replace `input.sofia_parameters` and the mandatory
-`directories.data_directory: ???` value before running.
+assumptions. The generated file also includes Peter's `sofia` and `logging`
+groups. For a normal field run, replace `input.sofia_parameters`; for the direct
+cube-and-mask path, populate `sofia.original_data_cube` and
+`sofia.original_mask` instead.
 
 ## Important configuration settings
 
@@ -638,17 +687,20 @@ assumptions. The user must still replace `input.sofia_parameters` and the mandat
 | `input.peak_underresolved_policy` | `skip` | Action when the requested separation spans fewer than three native channels: `skip` retains the optical/unsplit result; `coarse` runs with the centred minimum three-channel window and emits a warning. |
 | `input.maximum_no_peaks` | `5` | Maximum H I peak markers retained for one parent source. |
 | `input.compactness` | `0.0` | Watershed compactness penalty. Start at zero for extended/disturbed H I. |
+| `input.internet_query` | `ALL` | Upstream `v0.0.5` counterpart services: `NED`, `SIMBAD`, `ALL`, or `None`. This is separate from the optional DR10 catalogue path. |
+| `input.spectroscopic_manual_counterparts` | `true` | Require manual counterparts to match spectroscopically; set false for positional-only manual matching. |
+| `input.clear_internet_cache` | `false` | Remove cached tables created by the NED/SIMBAD query path before the run. It does not remove user-supplied tables. |
+| `input.counterpart_region` | `Ellipse` | Active spatial region used for counterpart matching: `Beam`, `3Beam`, `Box`, `Ellipse`, or `Full_Ellipse`. |
 
 ### General settings
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `general.verbose` | `true` | Print progress and decisions. Keep enabled during initial trials. |
+| `general.verbose` | `false` | Compatibility verbosity flag used by fork-specific progress messages. Enable it during initial trials when detailed terminal context is useful. |
 | `general.ncpu` | available CPUs | Number passed to the peak-finding interface. The current fast local-maximum implementation itself is not parallelised. |
 | `general.multiprocessing` | `true` | Reserved multiprocessing preference. The current main source loop does not branch on this setting. |
 | `general.continue_on_source_error` | `true` | Record a source-level exception and continue with the next selected ID. |
 | `general.optical_pixel_scale` | `5.0` | Requested number of optical pixels across the H I beam; downloaded pixels are capped at 4 arcsec. |
-| `general.counterpart_region` | `Ellipse` | Spatial region used for counterpart matching. Supported choices include `Beam`, `3Beam`, `Box`, `Ellipse`, and `Full_Ellipse`. |
 | `general.debug` | `false` | Write additional diagnostic products, including a per-source optical/H I/catalogue QA plot. **This is not a dry-run mode.** |
 | `general.debug_pv_plots` | `false` | When `general.debug` is also true, write RA-velocity and Dec-velocity versions of both the catalogue and raw-child QA plots. This adds up to four PNGs per source. |
 
@@ -657,12 +709,28 @@ assumptions. The user must still replace `input.sofia_parameters` and the mandat
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `directories.run_directory` | current directory | Directory in which processing runs. It must already exist. |
+| `directories.data_directory` | empty | Data-cube directory. A normal `.par`-based run derives it from `input.data`; set it explicitly for `deblend_cube` when needed. |
 | `directories.ancillary_directory` | `ancillary_data` | Cached optical images, cleaned cutouts, tables, and debug material. |
 | `directories.watershed_directory` | `Watershed_Output` | Per-source watershed and trial-SoFiA products. |
 
-The `sofia` configuration section is populated from the original `.par` file and
-normally should not be set manually. `internal.sofia` is the useful exception when
-the SoFiA executable is not simply named `sofia`.
+### Logging settings inherited from upstream `v0.0.5`
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `logging.enable` | `true` | Enable Peter's structured logging layer. |
+| `logging.enable_log` | `false` | Write log files as well as required screen messages. |
+| `logging.verbose_log` | `true` | Include verbose messages in the log file. |
+| `logging.verbose_screen` | `false` | Also print verbose log messages to the terminal. |
+| `logging.log_directory` | `Logs/<date>` | Directory for log output; it is resolved for the run during configuration setup. |
+| `logging.log_file` | `Log.txt` | Log filename inside the log directory. |
+| `logging.debug_functions` | `[NONE]` | Function-level upstream diagnostics; use `[ALL]` or named supported functions selectively. This is separate from `general.debug`. |
+| `logging.save_counterpart_table` | `false` | Save the combined internet/manual counterpart table in the ancillary tables directory. |
+
+For a normal `deblend` run, the `sofia` section is populated from the original
+`.par` file and normally should not be set manually. Peter's `deblend_cube` entry
+point instead requires `sofia.original_data_cube` and `sofia.original_mask`; it
+creates a sibling `*_deblended` mask copy before processing. `internal.sofia` is
+the useful exception when the SoFiA executable is not simply named `sofia`.
 
 ### Source-level failure handling
 
@@ -1160,8 +1228,9 @@ possible. If this fork contributes to a paper, please cite:
 1. **The exact version of this fork used in the analysis.** For `v1.1.0`:
    Maina, E. (2026), *deblend-sofia-detections*, Version 1.1.0 [Computer
    software], https://github.com/3rico/deblend_sofia_detections.
-2. **Peter Kamphuis's original package**, which provided the software foundation:
-   Kamphuis, P. (2026), *deblend_sofia_detections*, Version 0.0.4 [Computer
+2. **Peter Kamphuis's original package**, which provided the software foundation
+   and whose latest scientific release is incorporated here:
+   Kamphuis, P. (2026), *deblend_sofia_detections*, Version 0.0.5 [Computer
    software], https://github.com/PeterKamphuis/deblend_sofia_detections.
 3. **The scientific method paper** when the watershed-deblending workflow supports
    the analysis: Huang, Q., Wang, J., Lin, X., et al. (2025), “WALLABY Pilot
@@ -1174,21 +1243,20 @@ support filter, targeted optical-region deblending, and per-source Gaia-mask
 diagnostics. Cite `v1.1.0` when any of these paths contributes to the analysis.
 
 The optional RA-velocity and Dec-velocity QA diagnostics, physically scaled and
-optically constrained peak-3D route, and peak-detection channel atlas are part of
-the post-`v1.1.0` implementation in commit
-`611f6ae205f5d0907b61163af4ed0190d79a403a`. Until a later release contains
-them, cite that full commit when those paths contribute to the scientific
+optically constrained peak-3D route, peak-detection channel atlas, and Peter's
+integrated `v0.0.5` work are present together at integration commit
+`37c45f8b1693394f0978aeb119de3dc7b72e5c6c`. Until a later release contains
+that state, cite the full commit when those paths contribute to the scientific
 workflow.
 
 Suggested methods wording:
 
-> H I detections were deblended with `deblend-sofia-detections` v1.1.0
-> (Maina 2026), a fork of Peter Kamphuis's `deblend_sofia_detections` v0.0.4
+> H I detections were deblended with `deblend-sofia-detections` commit `37c45f8`
+> (Maina 2026), incorporating Peter Kamphuis's `deblend_sofia_detections` v0.0.5
 > (Kamphuis 2026), using the watershed-deblending approach described by Huang et
 > al. (2025).
 
-Replace `v1.1.0` with the exact later release or full Git commit if another
-version is used.
+Replace the example commit with the exact later release or full Git commit used.
 
 Suggested acknowledgement:
 

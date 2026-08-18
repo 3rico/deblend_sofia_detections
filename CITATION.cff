@@ -15,9 +15,9 @@ license: GPL-3.0-or-later
 references:
   - type: software
     title: deblend_sofia_detections
-    version: 0.0.4
-    date-released: 2026-05-05
-    commit: a6daef3d7630f913809fd27d2fb39c85de7c200c
+    version: 0.0.5
+    date-released: 2026-08-13
+    commit: 008fd44720cd17511bcd465150471f4808da0fb7
     authors:
       - family-names: Kamphuis
         given-names: Peter

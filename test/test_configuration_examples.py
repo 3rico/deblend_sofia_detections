@@ -37,6 +37,12 @@ class PrintedConfigurationTests(unittest.TestCase):
             self.assertEqual(
                 generated.input.peak_underresolved_policy, "skip"
             )
+            self.assertIn("sofia", generated)
+            self.assertIn("logging", generated)
+            self.assertIn("original_data_cube", generated.sofia)
+            self.assertIn("original_mask", generated.sofia)
+            self.assertIn("debug_functions", generated.logging)
+            self.assertIn("save_counterpart_table", generated.logging)
             self.assertTrue(os.path.isfile("sofia_template.par"))
 
     def test_runtime_compatibility_defaults_are_unchanged(self):
